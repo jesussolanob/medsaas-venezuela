@@ -39,9 +39,12 @@ function makeLandscapeStyles(primaryColor: string) {
     page: {
       fontFamily: 'Helvetica',
       backgroundColor: '#ffffff',
-      paddingTop: 20,
+      // +1 cm (≈28 pt) top and left over the original 20/22 pt so the sheet does not look cramped
+      // when printed (QA 2026-12).
+      paddingTop: 48,
       paddingBottom: 20,
-      paddingHorizontal: 22,
+      paddingLeft: 50,
+      paddingRight: 22,
       flexDirection: 'column',
     },
     bodyRow: {
@@ -168,19 +171,14 @@ function makeLandscapeStyles(primaryColor: string) {
       marginBottom: 4,
       alignItems: 'flex-start',
     },
-    listBullet: {
+    // Plain number instead of the colored circle (QA 2026-12).
+    listNumber: {
       width: 12,
-      height: 12,
-      borderRadius: 6,
-      backgroundColor: primaryColor,
-      alignItems: 'center',
-      justifyContent: 'center',
+      fontSize: 7,
+      lineHeight: 1.4,
+      color: '#64748b',
+      textAlign: 'right',
       flexShrink: 0,
-    },
-    listBulletText: {
-      fontSize: 5.5,
-      fontFamily: 'Helvetica-Bold',
-      color: '#ffffff',
     },
     listItemText: {
       fontSize: 7,
@@ -381,9 +379,7 @@ function HalfColumn({
         ) : (
           items.map((item, idx) => (
             <View key={idx} style={styles.listItem}>
-              <View style={styles.listBullet}>
-                <Text style={styles.listBulletText}>{itemOffset + idx + 1}</Text>
-              </View>
+              <Text style={styles.listNumber}>{itemOffset + idx + 1}.</Text>
               <Text style={styles.listItemText}>{item}</Text>
             </View>
           ))

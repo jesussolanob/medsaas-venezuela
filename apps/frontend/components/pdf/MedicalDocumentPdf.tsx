@@ -310,6 +310,14 @@ function makeStyles(primaryColor: string) {
       fontFamily: 'Helvetica-Bold',
       color: '#ffffff',
     },
+    listNumber: {
+      width: 16,
+      fontSize: 9.5,
+      lineHeight: 1.45,
+      color: '#64748b',
+      textAlign: 'right',
+      flexShrink: 0,
+    },
     listItemText: {
       fontSize: 9.5,
       color: '#334155',
@@ -404,7 +412,12 @@ interface PageContentProps {
   patient: PatientInfoPdf;
   consultationCode?: string | null;
   visibleBlocks: ContentBlock[];
+  /** Numbered lists without the colored circle (récipe and indicaciones). */
+  plainNumbers?: boolean;
 }
+
+/** Doc types whose numbered lists use plain numbers. */
+const PLAIN_NUMBER_DOC_TYPES = new Set(['recipe', 'receta', 'indications']);
 
 function PageContent({
   styles,
@@ -416,6 +429,7 @@ function PageContent({
   patient,
   consultationCode,
   visibleBlocks,
+  plainNumbers = false,
 }: PageContentProps) {
   return (
     <>
@@ -523,9 +537,13 @@ function PageContent({
               /* Lista numerada (medicamentos, exámenes) — comportamiento original */
               block.value.map((item, idx) => (
                 <View key={idx} style={styles.listItem}>
-                  <View style={styles.listBullet}>
-                    <Text style={styles.listBulletText}>{idx + 1}</Text>
-                  </View>
+                  {plainNumbers ? (
+                    <Text style={styles.listNumber}>{idx + 1}.</Text>
+                  ) : (
+                    <View style={styles.listBullet}>
+                      <Text style={styles.listBulletText}>{idx + 1}</Text>
+                    </View>
+                  )}
                   <Text style={styles.listItemText}>{item}</Text>
                 </View>
               ))
@@ -685,6 +703,7 @@ export function MedicalDocumentPdf({
                   patient={patient}
                   consultationCode={consultationCode}
                   visibleBlocks={visibleBlocks}
+                  plainNumbers={PLAIN_NUMBER_DOC_TYPES.has(doc.docType)}
                 />
               </Page>
             );
@@ -717,6 +736,7 @@ export function MedicalDocumentPdf({
                 patient={patient}
                 consultationCode={consultationCode}
                 visibleBlocks={visibleBlocks}
+                plainNumbers={PLAIN_NUMBER_DOC_TYPES.has(doc.docType)}
               />
             </Page>
           );
@@ -772,6 +792,7 @@ export function MedicalDocumentPdf({
           patient={patient}
           consultationCode={consultationCode}
           visibleBlocks={visibleBlocks}
+          plainNumbers={PLAIN_NUMBER_DOC_TYPES.has(docType)}
         />
       </Page>
     </Document>
