@@ -4,6 +4,13 @@
 > ⚠️ Orden: **la entrada más nueva va ARRIBA**. La del 2026-08-11 quedó al final
 > del archivo por error; no se movió para no ensuciar el diff.
 
+## 2026-12-14 — QA del récipe: márgenes y números (en staging, sin promover)
+
+Rama `feature/recipe-margenes-numeros`. Pedido del QA: (1) hoja horizontal con 1 cm más de margen arriba y a la
+izquierda (`RecipeLandscapeSheet` padding 48/50 pt); (2) récipe e indicaciones (vertical y horizontal) numeran con
+"1." gris en vez del círculo de color (`PLAIN_NUMBER_DOC_TYPES` en `MedicalDocumentPdf`). Informe y paraclínicos
+conservan los círculos. Verificado con PDFs renderizados (3 y 9 medicamentos, vertical, informe); tsc 0.
+
 ## 2026-11-25 — Plantillas del informe, errores en español y "Bloques de consulta" (en staging, sin promover)
 
 Rama `feature/plantillas-bloques-errores` → `develop` → `staging`.
