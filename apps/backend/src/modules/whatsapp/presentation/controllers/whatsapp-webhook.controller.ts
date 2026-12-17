@@ -43,10 +43,6 @@ export class WhatsAppWebhookController {
     // Verify webhook signature before processing
     this.verifySignature(req);
 
-    // Zernio nests the data (message.text, message.conversationId, metadata.
-    // interactiveId for button taps). Log only the key structure — never values,
-    // they carry phones and message text.
-    this.logger.log(`[webhook] shape=${describeShape(body)}`);
     const result = await this.handleWebhookUseCase.execute(normalizeZernioPayload(body));
     this.logger.debug(`[webhook] action=${result.action}`);
 
@@ -139,17 +135,4 @@ export function normalizeZernioPayload(body: unknown): ZernioWebhookPayload {
     buttonPayload,
     messageBody: asStr(message['text']) ?? asStr(root['messageBody']),
   };
-}
-
-/** Key paths of a payload (no values) — safe to log for diagnosing the shape. */
-function describeShape(v: unknown, prefix = '', depth = 0): string {
-  const o = asObj(v);
-  if (!o || depth > 3) return prefix ? prefix : '';
-  return Object.keys(o)
-    .map((k) => {
-      const path = prefix ? `${prefix}.${k}` : k;
-      const child = asObj(o[k]);
-      return child ? describeShape(child, path, depth + 1) : path;
-    })
-    .join(',');
 }
