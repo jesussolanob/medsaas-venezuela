@@ -4,6 +4,34 @@
 > ⚠️ Orden: **la entrada más nueva va ARRIBA**. La del 2026-08-11 quedó al final
 > del archivo por error; no se movió para no ensuciar el diff.
 
+## 2026-12-17 — PROMOCIÓN A PRODUCCIÓN + WhatsApp ENCENDIDO
+
+`main`=`7f0767cf` (dos promociones el mismo día: `75b2c2f9` con WhatsApp apagado y `7f0767cf` con WhatsApp encendido).
+Entró todo lo de staging desde el 18/11: récipe horizontal (+ márgenes y números del QA), plantillas del informe,
+errores en español, "Bloques de consulta", edad derivada (columna `patients.age` borrada), FK de recordatorios (los
+correos automáticos salen por primera vez), Modo Demo, métricas del admin, dependencias de seguridad, servicio
+`delta-webhooks`. 7 migraciones aplicadas en prod (verificado en `SequelizeMeta`).
+
+**WhatsApp en prod (decisión del dueño: todos de una vez):**
+
+- Para TODOS los pacientes: se quitó la casilla de la reserva (0 pacientes la habían desmarcado, prod y staging).
+- Sale sin importar canal/tiempos del especialista; solo lo frena el interruptor nuevo **"Recordatorios
+  automáticos"** en /doctor/reminders (`reminders_settings.enabled`), que también apaga los correos automáticos.
+  Antes no existía ninguna pantalla para apagarlos (la guía del asistente describía opciones inexistentes: corregida).
+- Infra: dominio `hooks.deltasalud.app` (Cloud Run domain mapping → `delta-webhooks` + CNAME Cloudflare DNS only),
+  nuestro webhook de Zernio (id 6b05ba037db4d81feabbf03f) repuntado a `https://hooks.deltasalud.app/zernio` y
+  renombrado `delta-recordatorios-prod` vía `PUT /v1/webhooks/settings`. ⚠️ Los botones ya NO funcionan en staging
+  (el webhook apunta a un entorno por vez). El webhook de Jesús (`agentkit-delta-salud`, otro número) sigue INACTIVO.
+- Verificado en prod: en la primera hora salieron 2 WhatsApp (24 h y mismo día). Los 2 `failed`
+  `gated_or_disabled` de las 16:00 son de antes del encendido (el despachador marca fallido si está apagado y la
+  idempotencia ya no los reintenta).
+- Tope diario 240 destinatarios (tier de Meta) hasta que Jesús haga la verificación de negocio.
+
+**Otros:** detalle de la cita en el celular se cortaba arriba (sin altura máxima) → `max-h-[calc(100dvh-2rem)]` +
+scroll interno; test con fecha "futura" fija 2026-12-15 vencida → 2099. Novedades publicadas en prod y staging:
+"Récipe horizontal", "La edad de tus pacientes se calcula sola", "Recordatorios por WhatsApp a tus pacientes"
+(script `memory/scripts/publish-notes.cjs`).
+
 ## 2026-12-14 — QA del récipe: márgenes y números (en staging, sin promover)
 
 Rama `feature/recipe-margenes-numeros`. Pedido del QA: (1) hoja horizontal con 1 cm más de margen arriba y a la
