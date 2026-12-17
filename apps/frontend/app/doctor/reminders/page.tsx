@@ -18,7 +18,12 @@ import {
   Phone,
 } from 'lucide-react';
 import { getDoctorProfile } from '@/app/doctor/actions';
-import { getUpcomingConsultations, getUpcomingAppointments } from './actions';
+import {
+  getUpcomingConsultations,
+  getUpcomingAppointments,
+  getAutomaticRemindersEnabled,
+  setAutomaticRemindersEnabled,
+} from './actions';
 // L2 (2026-04-29): timezone helpers para que "Hoy" matchee el dia local Caracas.
 import { toLocalYMD } from '@/lib/timezone';
 // L6 (2026-04-29): normaliza telefonos venezolanos (legacy free-text + canonico).
@@ -58,6 +63,47 @@ export default function RemindersPage() {
   const [doctorName, setDoctorName] = useState('');
   const [doctorPhone, setDoctorPhone] = useState('');
   const [showWhatsAppInfo, setShowWhatsAppInfo] = useState(false);
+  // Automatic reminders (WhatsApp + email) on/off. null = still loading.
+  const [autoEnabled, setAutoEnabled] = useState<boolean | null>(null);
+  const [savingAuto, setSavingAuto] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAutomaticRemindersEnabled()
+      .then((enabled) => {
+        if (!cancelled) setAutoEnabled(enabled);
+      })
+      .catch(() => {
+        if (!cancelled) setAutoEnabled(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function toggleAutomaticReminders() {
+    if (autoEnabled === null || savingAuto) return;
+    const next = !autoEnabled;
+    setSavingAuto(true);
+    try {
+      const result = await setAutomaticRemindersEnabled(next);
+      if (!result.ok) {
+        showToast({ type: 'error', message: result.error });
+        return;
+      }
+      setAutoEnabled(next);
+      showToast({
+        type: 'success',
+        message: next
+          ? 'Recordatorios automáticos encendidos.'
+          : 'Recordatorios automáticos apagados.',
+      });
+    } catch {
+      showToast({ type: 'error', message: 'No se pudo guardar. Intenta de nuevo.' });
+    } finally {
+      setSavingAuto(false);
+    }
+  }
 
   useEffect(() => {
     async function load() {
@@ -370,6 +416,31 @@ export default function RemindersPage() {
               )}
             </div>
           </div>
+        </div>
+
+        {/* Automatic reminders on/off */}
+        <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold text-slate-800">Recordatorios automáticos</p>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+              {autoEnabled === false
+                ? 'Apagados: tus pacientes no reciben recordatorios automáticos. Puedes seguir enviándolos a mano desde esta pantalla.'
+                : 'Encendidos: tus pacientes reciben por WhatsApp y por correo un recordatorio 24 horas antes y otro el día de la cita.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoEnabled === true}
+            aria-label="Recordatorios automáticos"
+            disabled={autoEnabled === null || savingAuto}
+            onClick={toggleAutomaticReminders}
+            className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 disabled:opacity-50 ${autoEnabled === false ? 'bg-slate-300' : 'bg-cyan-500'}`}
+          >
+            <span
+              className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${autoEnabled === false ? 'translate-x-0' : 'translate-x-5'}`}
+            />
+          </button>
         </div>
 
         {/* Automated WhatsApp message previews (read-only) */}
