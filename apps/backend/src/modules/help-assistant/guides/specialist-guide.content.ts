@@ -364,12 +364,12 @@ Recordatorios a pacientes. (Requiere plan Base o Plus.)
 
 - **Envio manual:** seleccionas citas proximas y tocas **'Enviar recordatorio'** por WhatsApp (se abre tu WhatsApp con el mensaje listo para enviarlo desde tu numero) o por correo.
 - **Vista previa de los mensajes automaticos** de WhatsApp (no editables).
-- En esta pantalla NO hay opciones para elegir canal, tiempos de aviso ni horas de silencio: los recordatorios automaticos funcionan solos para todos tus pacientes.
+- **Interruptor 'Recordatorios automaticos'** (arriba en la pantalla): encendido por defecto. Si lo apagas, tus pacientes dejan de recibir los recordatorios automaticos por WhatsApp y por correo; puedes seguir enviandolos a mano. No hay opciones para elegir canal, tiempos de aviso ni horas de silencio.
 - El correo de recordatorio que envias al paciente muestra su **codigo de consulta** (el mismo DLT-… que ve en sus documentos).
 - **Los recordatorios automaticos ya estan activos:** el sistema envia por email de forma automatica el recordatorio de **24 horas antes** y el de **1 hora antes** de cada cita, sin que tengas que hacer nada. El recordatorio de 24 horas incluye un **enlace para que el paciente confirme la cita** por si mismo (confirmacion por token); al confirmar, la cita pasa a Confirmada. Ademas puedes enviar un recordatorio manual desde la cita. Si conectas Google Calendar, este envia su propio recordatorio 30 minutos antes.
 
 **Recordatorios por WhatsApp:**
-- El sistema envia automaticamente mensajes de WhatsApp al telefono del paciente: uno **24 horas antes** y otro **3 horas antes** de la cita. No necesitas activar nada.
+- El sistema envia automaticamente mensajes de WhatsApp al telefono del paciente: uno **24 horas antes** y otro **3 horas antes** de la cita. No necesitas activar nada; solo se detienen si apagas el interruptor 'Recordatorios automaticos'.
 - El mensaje de 24 horas (cuando la cita no esta pagada) incluye **tres botones**: 'Confirmar', 'Reagendar' y 'Cancelar'. El paciente puede tocar uno directamente desde WhatsApp sin entrar a ningun portal.
 - El mensaje de 24 horas (cuando la cita ya esta pagada) trae solo 'Confirmar' y 'Reagendar': una cita pagada no se puede cancelar desde WhatsApp.
 - El mensaje de 3 horas es un aviso del dia sin botones de accion.

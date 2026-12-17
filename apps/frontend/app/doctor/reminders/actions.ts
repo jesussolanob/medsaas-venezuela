@@ -1,6 +1,6 @@
 'use server';
 
-import { backendGet } from '@/lib/api-client.server';
+import { backendGet, backendPut } from '@/lib/api-client.server';
 import { log } from '@/lib/logger';
 
 // ---------------------------------------------------------------------------
@@ -213,4 +213,36 @@ export async function getUpcomingAppointments(): Promise<ReminderItem[]> {
   }
 
   return items;
+}
+
+// ---------------------------------------------------------------------------
+// Automatic reminders on/off (reminders_settings.enabled)
+// ---------------------------------------------------------------------------
+
+interface BackendReminderSettings {
+  enabled: boolean;
+}
+
+/** Whether automatic reminders (WhatsApp + email) are on. Defaults to true if unreadable. */
+export async function getAutomaticRemindersEnabled(): Promise<boolean> {
+  const result = await backendGet<BackendReminderSettings>('/api/doctor/reminders/settings');
+  if (!result.ok) {
+    log.error('[getAutomaticRemindersEnabled] backend error', { code: result.error.code });
+    return true;
+  }
+  return result.value.enabled !== false;
+}
+
+/** Turns automatic reminders (WhatsApp + email) on or off for the current doctor. */
+export async function setAutomaticRemindersEnabled(
+  enabled: boolean,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const result = await backendPut<BackendReminderSettings>('/api/doctor/reminders/settings', {
+    enabled,
+  });
+  if (!result.ok) {
+    log.error('[setAutomaticRemindersEnabled] backend error', { code: result.error.code });
+    return { ok: false, error: result.error.message };
+  }
+  return { ok: true };
 }
