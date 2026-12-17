@@ -431,7 +431,7 @@ export default function RemindersPage() {
           <button
             type="button"
             role="switch"
-            aria-checked={autoEnabled !== false}
+            aria-checked={autoEnabled === true}
             aria-label="Recordatorios automáticos"
             disabled={autoEnabled === null || savingAuto}
             onClick={toggleAutomaticReminders}
