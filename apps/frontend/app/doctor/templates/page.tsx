@@ -85,6 +85,7 @@ type TemplateConfig = {
   show_logo: boolean;
   show_signature: boolean;
   primary_color: string;
+  page_orientation: 'portrait' | 'landscape';
 };
 
 const DEFAULT_CONFIG: TemplateConfig = {
@@ -96,6 +97,7 @@ const DEFAULT_CONFIG: TemplateConfig = {
   show_logo: true,
   show_signature: true,
   primary_color: '#0891b2',
+  page_orientation: 'portrait',
 };
 
 // Mapa de iconos por block_key canónico; fallback a FileText si no está mapeado
@@ -149,6 +151,26 @@ const BACKEND_VALID_TYPES = new Set([
  * onboarding (el caso común).
  */
 const STANDALONE_TYPES = new Set(['recibo', 'presupuesto']);
+
+/**
+ * Consultation blocks that are documents of their own are stored under the backend template
+ * type, not the block key: the backend rejects 'prescription' ("Invalid template type") and the
+ * PDFs read templates['recipe'] / ['reposo'] / ['prescripciones'] (paraclínicos).
+ */
+const BLOCK_KEY_TO_TEMPLATE_TYPE: Record<string, string | undefined> = {
+  prescription: 'recipe',
+  rest: 'reposo',
+  paraclinical: 'prescripciones',
+};
+
+/**
+ * Backend template type a tab reads and writes. Blocks that are sections of the informe
+ * (chief_complaint, history, diagnosis, physical_exam, custom blocks…) have no template of
+ * their own: they all edit the 'informe' template, which is what their PDFs use.
+ */
+function templateTypeForTab(tabKey: string): string {
+  return BACKEND_VALID_TYPES.has(tabKey) ? tabKey : 'informe';
+}
 
 /** localStorage key for the recibo template config — legacy, only read once for migration. */
 const RECIBO_LOCALSTORAGE_KEY = 'delta_recibo_template_config';
@@ -312,7 +334,7 @@ export default function TemplatesPage() {
       if (result.length > 0) {
         result.sort((a, b) => a.order - b.order);
         dynamicTabs = result.map(({ key, label, icon, description }) => ({
-          key,
+          key: BLOCK_KEY_TO_TEMPLATE_TYPE[key] ?? key,
           label,
           icon,
           description,
@@ -381,7 +403,7 @@ export default function TemplatesPage() {
 
     const initialConfigs: Record<string, TemplateConfig> = {};
     for (const t of dynamicTabs) {
-      const saved = savedMap[t.key];
+      const saved = savedMap[templateTypeForTab(t.key)];
       initialConfigs[t.key] = saved
         ? {
             logo_url: saved.logo_url,
@@ -392,6 +414,7 @@ export default function TemplatesPage() {
             show_logo: saved.show_logo !== false,
             show_signature: saved.show_signature !== false,
             primary_color: saved.primary_color || '#0891b2',
+            page_orientation: saved.page_orientation ?? 'portrait',
           }
         : { ...DEFAULT_CONFIG };
     }
@@ -401,10 +424,17 @@ export default function TemplatesPage() {
   }
 
   function updateConfig(field: keyof TemplateConfig, value: TemplateConfig[typeof field]) {
-    setConfigs((prev) => ({
-      ...prev,
-      [activeTab]: { ...prev[activeTab], [field]: value },
-    }));
+    // Tabs that share a backend template (the informe sections) must show the same values.
+    const sharedType = templateTypeForTab(activeTab);
+    setConfigs((prev) => {
+      const next = { ...prev };
+      for (const tab of templateTabs) {
+        if (templateTypeForTab(tab.key) === sharedType) {
+          next[tab.key] = { ...prev[tab.key], [field]: value };
+        }
+      }
+      return next;
+    });
   }
 
   // NOTE: Per-template logo/signature upload removed in RONDA 17.
@@ -451,9 +481,10 @@ export default function TemplatesPage() {
         show_logo: config.show_logo,
         show_signature: config.show_signature,
         primary_color: config.primary_color,
+        page_orientation: config.page_orientation,
       };
 
-      const result = await saveTemplateConfig(activeTab, input);
+      const result = await saveTemplateConfig(templateTypeForTab(activeTab), input);
       if (!result.ok) {
         showToast({ type: 'error', message: result.error ?? 'Error al guardar plantilla' });
         return;
@@ -480,12 +511,11 @@ export default function TemplatesPage() {
         show_logo: currentConfig.show_logo,
         show_signature: currentConfig.show_signature,
         primary_color: currentConfig.primary_color,
+        // page_orientation is recipe-specific: not propagated to all templates
       };
 
-      // El backend solo acepta los tipos en BACKEND_VALID_TYPES; los demás
-      // tipos dinámicos (bloques de consulta que el backend no modela como
-      // documento, p. ej. 'paraclinical') se ignoran en esta iteración.
-      const backendTypes = templateTabs.map((t) => t.key).filter((k) => BACKEND_VALID_TYPES.has(k));
+      // Every tab maps to a backend template type (informe sections share 'informe').
+      const backendTypes = [...new Set(templateTabs.map((t) => templateTypeForTab(t.key)))];
       const result = await applyTemplateConfigToAll(input, backendTypes);
 
       if (!result.ok) {
@@ -499,7 +529,11 @@ export default function TemplatesPage() {
       // Mirror the applied config locally so the UI reflects the change immediately
       const newConfigs = { ...configs };
       for (const tab of templateTabs) {
-        newConfigs[tab.key] = { ...currentConfig };
+        // page_orientation is not applied to all: keep each tab's own value.
+        newConfigs[tab.key] = {
+          ...currentConfig,
+          page_orientation: configs[tab.key]?.page_orientation ?? 'portrait',
+        };
       }
       setConfigs(newConfigs);
 
@@ -558,11 +592,11 @@ export default function TemplatesPage() {
                 Esta página solo cambia el <b>branding visual</b> de los PDFs. Para
                 activar/desactivar las
                 <b> secciones del formulario</b> de consulta (los bloques que ves al atender un
-                paciente), debes ir a <b>Configuración → Bloques de consulta</b>.
+                paciente), entra a <b>Bloques de consulta</b> con el botón de la derecha.
               </p>
             </div>
             <span className="text-amber-700 text-sm font-bold whitespace-nowrap">
-              Ir a Bloques →
+              Ir a Bloques de consulta →
             </span>
           </div>
         </a>
@@ -754,6 +788,136 @@ export default function TemplatesPage() {
                     </div>
                   )}
                 </div>
+
+                {/* ── Informe sections share one template: say so ── */}
+                {templateTypeForTab(activeTab) === 'informe' && activeTab !== 'informe' && (
+                  <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
+                    Este diseño es el del <b>Informe médico</b>: se comparte con{' '}
+                    {templateTabs
+                      .filter((t) => t.key !== 'informe' && templateTypeForTab(t.key) === 'informe')
+                      .map((t) => t.label)
+                      .join(', ')}
+                    . Lo que cambies aquí se aplica a todas esas pestañas.
+                  </div>
+                )}
+
+                {/* ── Formato del récipe — solo visible en la tab "recipe" ── */}
+                {activeTab === 'recipe' && (
+                  <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      <Pill className="w-4 h-4 text-slate-400" />
+                      <p className="text-sm font-bold text-slate-800">Formato del récipe</p>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Elige cómo se imprime el récipe. El formato horizontal imprime récipe e
+                      indicaciones en la misma hoja tamaño carta apaisada (se puede cortar por la
+                      mitad y cada parte es independiente).
+                    </p>
+                    <div className="grid grid-cols-2 gap-3 pt-1">
+                      {/* Portrait option */}
+                      <button
+                        type="button"
+                        onClick={() => updateConfig('page_orientation', 'portrait')}
+                        className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all ${
+                          config.page_orientation !== 'landscape'
+                            ? 'border-teal-500 bg-teal-50'
+                            : 'border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        {/* Portrait thumbnail */}
+                        <svg
+                          width="36"
+                          height="48"
+                          viewBox="0 0 36 48"
+                          fill="none"
+                          xmlns="http://www.w3.org/2000/svg"
+                          aria-hidden="true"
+                        >
+                          <rect
+                            x="1"
+                            y="1"
+                            width="34"
+                            height="46"
+                            rx="2"
+                            fill="white"
+                            stroke="#94a3b8"
+                            strokeWidth="1.5"
+                          />
+                          <rect x="5" y="6" width="20" height="2" rx="1" fill="#0891b2" />
+                          <rect x="5" y="10" width="14" height="1.5" rx="0.75" fill="#cbd5e1" />
+                          <rect x="5" y="16" width="26" height="1" rx="0.5" fill="#e2e8f0" />
+                          <rect x="5" y="20" width="22" height="1" rx="0.5" fill="#e2e8f0" />
+                          <rect x="5" y="24" width="24" height="1" rx="0.5" fill="#e2e8f0" />
+                          <rect x="5" y="28" width="18" height="1" rx="0.5" fill="#e2e8f0" />
+                          <rect x="5" y="34" width="1.5" height="8" rx="0.75" fill="#94a3b8" />
+                          <rect x="5" y="34" width="10" height="8" rx="0.5" fill="#f1f5f9" />
+                        </svg>
+                        <div className="text-center">
+                          <p className="text-xs font-bold text-slate-700">Vertical</p>
+                          <p className="text-[10px] text-slate-400">2 hojas A4</p>
+                        </div>
+                      </button>
+
+                      {/* Landscape option */}
+                      <button
+                        type="button"
+                        onClick={() => updateConfig('page_orientation', 'landscape')}
+                        className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all ${
+                          config.page_orientation === 'landscape'
+                            ? 'border-teal-500 bg-teal-50'
+                            : 'border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        {/* Landscape thumbnail — split in half */}
+                        <svg
+                          width="56"
+                          height="36"
+                          viewBox="0 0 56 36"
+                          fill="none"
+                          xmlns="http://www.w3.org/2000/svg"
+                          aria-hidden="true"
+                        >
+                          <rect
+                            x="1"
+                            y="1"
+                            width="54"
+                            height="34"
+                            rx="2"
+                            fill="white"
+                            stroke="#94a3b8"
+                            strokeWidth="1.5"
+                          />
+                          {/* Dashed divider */}
+                          <line
+                            x1="28"
+                            y1="4"
+                            x2="28"
+                            y2="32"
+                            stroke="#94a3b8"
+                            strokeWidth="1"
+                            strokeDasharray="2,2"
+                          />
+                          {/* Left half: récipe */}
+                          <rect x="4" y="5" width="12" height="1.5" rx="0.75" fill="#0891b2" />
+                          <rect x="4" y="8" width="10" height="1" rx="0.5" fill="#cbd5e1" />
+                          <rect x="4" y="12" width="20" height="0.8" rx="0.4" fill="#e2e8f0" />
+                          <rect x="4" y="15" width="18" height="0.8" rx="0.4" fill="#e2e8f0" />
+                          <rect x="4" y="18" width="20" height="0.8" rx="0.4" fill="#e2e8f0" />
+                          {/* Right half: indicaciones */}
+                          <rect x="31" y="5" width="12" height="1.5" rx="0.75" fill="#0891b2" />
+                          <rect x="31" y="8" width="10" height="1" rx="0.5" fill="#cbd5e1" />
+                          <rect x="31" y="12" width="20" height="0.8" rx="0.4" fill="#e2e8f0" />
+                          <rect x="31" y="15" width="18" height="0.8" rx="0.4" fill="#e2e8f0" />
+                          <rect x="31" y="18" width="20" height="0.8" rx="0.4" fill="#e2e8f0" />
+                        </svg>
+                        <div className="text-center">
+                          <p className="text-xs font-bold text-slate-700">Horizontal</p>
+                          <p className="text-[10px] text-slate-400">Carta apaisada</p>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Typography & Color */}
                 <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
@@ -970,7 +1134,7 @@ export default function TemplatesPage() {
                       <TemplatePdfPreview
                         key={activeTab}
                         onReady={() => setPreviewLoading(false)}
-                        docType={activeTab}
+                        docType={templateTypeForTab(activeTab)}
                         docTypeLabel={tabInfo.label}
                         enabledBlocks={enabledBlocks}
                         templateConfig={{
@@ -982,6 +1146,7 @@ export default function TemplatesPage() {
                           signature_url: profileSignatureUrl,
                           show_logo: config.show_logo,
                           show_signature: config.show_signature,
+                          page_orientation: config.page_orientation,
                         }}
                         doctor={{
                           fullName: doctorName || 'Dr. Nombre Apellido',

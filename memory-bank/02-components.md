@@ -435,6 +435,7 @@ Widget de ayuda con IA, disponible para los 3 perfiles. Patrón: panel global + 
   `/doctor/settings/exchange-rate` (eliminada). Las opciones de pago pasan a ser **colapsables** (acordeón).
 - **Tarjeta guía de plantillas** en el inicio del doctor (`app/doctor/page.tsx`): aparece si el doctor aún NO
   tiene logo/firma, invitándolo a configurar sus plantillas.
+- (2026-11-25) Récipe **horizontal** opcional: `components/pdf/RecipeLandscapeSheet.tsx` junta el par recipe+indications en una carta apaisada si `templateConfig.page_orientation === 'landscape'` (plantilla `recipe`). Plantillas mapea las pestañas de bloque `prescription/rest/paraclinical` → `recipe/reposo/prescripciones` (`BLOCK_KEY_TO_TEMPLATE_TYPE`).
 - Récipe = **PDF de 2 hojas** vía `buildDocumentPages` (`consultation-documents.ts`) → `MedicalDocumentPdf` en
   modo multi-página (`documents=[...]`): hoja 1 "Récipe" (medicamento + dosis), hoja 2 "Indicaciones"
   (+ indicaciones/frecuencia/duración/**presentación**). Bloque "Indicaciones" renombrado a **"Evaluación
@@ -1263,3 +1264,71 @@ por especialista. Append-only. Nueva tabla `seller_specialist_activities`.
 - Transición desde `sin_contactar` → `fromStatus = null` (la cadena `'sin_contactar'` no se escribe).
 - `comment` es texto libre — **NUNCA loguear** (posible PII).
 - `authorName` resuelve con `isPlaceholderName()` → `null` si es placeholder.
+
+---
+
+## 2026-11-21 — Módulo WhatsApp (recordatorios, webhook, reagendamiento público)
+
+Módulo `whatsapp`. Integra recordatorios automáticos por WhatsApp vía Zernio, manejo del webhook de respuestas rápidas, y un endpoint público de reagendamiento por token.
+
+**Nuevos archivos clave:**
+
+| Capa          | Archivo                                                                           | Descripción                                                                                                                                                                                |
+| ------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Domain port   | `whatsapp/domain/ports/iwhatsapp-sender.port.ts`                                  | `IWhatsAppSender` con `sendTemplate()` y `sendText()`                                                                                                                                      |
+| Domain error  | `whatsapp/domain/errors/`                                                         | `WhatsAppSendError`, `WhatsAppWebhookSignatureError`, `AppointmentActionTokenExpiredError`, `AppointmentActionTokenInvalidError`                                                           |
+| Infra adapter | `whatsapp/infrastructure/adapters/zernio-whatsapp-sender.adapter.ts`              | Fetch a Zernio con retry 1× en 5xx/429, allowlist, `WHATSAPP_ENABLED` gate                                                                                                                 |
+| Infra service | `appointments/infrastructure/services/appointment-reschedule-token.service.ts`    | Token para URL de reagendamiento público (`/book/<doctorId>?reagendar=<token>`). Independiente de WhatsApp para evitar dependencia circular                                                |
+| Domain error  | `appointments/domain/errors/appointment-slot-unavailable.error.ts`                | 409 — horario solicitado no disponible en la grilla del especialista ("Ese horario ya no está disponible. Elige otro.")                                                                    |
+| Use case      | `whatsapp/application/use-cases/dispatch-whatsapp-reminders.use-case.ts`          | Vive en RemindersModule (no WhatsAppModule) para acceder a REMINDERS_QUEUE_REPOSITORY                                                                                                      |
+| Use case      | `whatsapp/application/use-cases/handle-whatsapp-webhook.use-case.ts`              | Acción por texto del botón; cita por `quotedMessageId` → `findByExternalMessageId` → `findByIdScopedEnriched` (trae el pago). Responde texto al paciente. Dedupe con `inboundEvents.claim` |
+| Use case      | `whatsapp/application/use-cases/send-test-whatsapp-reminder.use-case.ts`          | Solo staging/admin                                                                                                                                                                         |
+| Use case      | `appointments/application/use-cases/appointments/reschedule-by-token.use-case.ts` | GET info + POST reschedule por token público. Valida contra GetAvailableSlotsUseCase (grilla real del especialista). 409 si slot no disponible.                                            |
+| Controller    | `whatsapp/presentation/controllers/whatsapp-webhook.controller.ts`                | `POST /api/webhooks/zernio` — firma HMAC; lo llama solo `apps/webhooks` (backend privado). `normalizeZernioPayload`                                                                        |
+| Controller    | `whatsapp/presentation/controllers/admin-whatsapp-test.controller.ts`             | `POST /api/admin/whatsapp/test-reminder` — solo super_admin, bloqueado en prod                                                                                                             |
+| Module        | `whatsapp/whatsapp.module.ts`                                                     | Importa AppointmentsModule, DoctorSettingsModule, NotificationsModule. AppointmentRescheduleTokenService **no** se re-declara en providers — disponible vía AppointmentsModule export.     |
+| Migraciones   | `20261121000001`, `20261121000002`, `20261121000003`                              | Canal en reminders_queue, opt-out en patients, patient_confirmed_at en appointments                                                                                                        |
+
+**Archivos modificados:**
+
+| Archivo                                                                                  | Cambio                                                                                                                                                |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reminders/reminders.module.ts`                                                          | Importa WhatsAppModule, registra DispatchWhatsAppRemindersUseCase                                                                                     |
+| `reminders/presentation/controllers/cron-reminders.controller.ts`                        | Paso 7 best-effort para WhatsApp                                                                                                                      |
+| `reminders/domain/repositories/reminders-queue.repository.ts`                            | Nuevas interfaces AppointmentDueRowWhatsApp + métodos                                                                                                 |
+| `reminders/infrastructure/database/repositories/sequelize-reminders-queue.repository.ts` | findDueForWhatsAppReminder, countWhatsAppUniqueRecipientsLast24h, updateExternalIds                                                                   |
+| `reminders/infrastructure/database/models/reminders-queue.model.ts`                      | externalMessageId, externalConversationId                                                                                                             |
+| `appointments/domain/entities/appointment.entity.ts`                                     | patientConfirmedAt                                                                                                                                    |
+| `appointments/domain/repositories/appointment.repository.ts`                             | setPatientConfirmedAt                                                                                                                                 |
+| `appointments/infrastructure/database/models/appointment.model.ts`                       | patientConfirmedAt                                                                                                                                    |
+| `appointments/infrastructure/database/repositories/sequelize-appointment.repository.ts`  | setPatientConfirmedAt                                                                                                                                 |
+| `appointments/appointments.module.ts`                                                    | AppointmentRescheduleTokenService, RescheduleByTokenUseCase; + AvailabilityBlocksModule + GetAvailableSlotsUseCase (slot validation sin dep circular) |
+| `appointments/presentation/controllers/public-appointments.controller.ts`                | GET/POST /reschedule/:token                                                                                                                           |
+| `patients/domain/entities/patient.entity.ts`                                             | whatsappOptOut                                                                                                                                        |
+| `patients/domain/repositories/patient.repository.ts`                                     | setWhatsAppOptOut                                                                                                                                     |
+| `patients/infrastructure/database/repositories/sequelize-patient.repository.ts`          | setWhatsAppOptOut + toDomain                                                                                                                          |
+| `patients/infrastructure/database/models/patient.model.ts`                               | whatsappOptOut                                                                                                                                        |
+| `notifications/domain/entities/notification.entity.ts`                                   | tipos appointment_cancelled_by_patient, appointment_confirmed_by_patient                                                                              |
+| `libs/shared-types/src/dtos/create-booking.dto.ts`                                       | whatsapp_reminders optional boolean                                                                                                                   |
+| `booking/application/use-cases/booking/create-booking.use-case.ts`                       | Paso 6a: setWhatsAppOptOut post-commit                                                                                                                |
+| `.github/workflows/deploy.yml`                                                           | Secretos y env vars de WhatsApp                                                                                                                       |
+| `.github/workflows/staging.yml`                                                          | Secretos y env vars (WHATSAPP_ENABLED=false, ALLOWLIST)                                                                                               |
+| `app.module.ts`                                                                          | WhatsAppModule                                                                                                                                        |
+| `help-assistant/guides/specialist-guide.content.ts`                                      | Sección WhatsApp en 6.11 Recordatorios                                                                                                                |
+| `frontend: app/api/public/appointments/reschedule/[token]/route.ts`                      | BFF proxy GET+POST                                                                                                                                    |
+
+### 2026-11-24 — Componentes nuevos de la sesión 18–24/11
+
+| Tipo        | Archivo                                                                                                                                  | Responsabilidad                                                                                     |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Port + repo | `whatsapp/domain/ports/iwhatsapp-inbound-events.port.ts` + `infrastructure/repositories/sequelize-whatsapp-inbound-events.repository.ts` | Dedupe durable de mensajes entrantes (`INSERT … ON CONFLICT DO NOTHING RETURNING`)                  |
+| Servicio    | `apps/webhooks/src/handlers/zernio.ts`, `src/lib/signature.ts`                                                                           | Relay de Zernio: firma → ID token → POST al backend (timeout 4 s); 2xx/4xx → 200, 5xx/timeout → 502 |
+| Deploy      | `apps/webhooks/Dockerfile`, `.github/workflows/webhooks.yml`                                                                             | `staging` → `delta-webhooks-staging` (min 0); `main` → `delta-webhooks` (min 1)                     |
+| Frontend    | `app/book/[doctorId]/RescheduleFlow.tsx` + `?reagendar=` en `app/book/[doctorId]/page.tsx`                                               | Modo reagendar del booking público: "Mover mi cita al {día} a las {hh:mm}"                          |
+| Frontend    | `components/doctor/DoctorNotifications.tsx` (`notificationVisual`)                                                                       | Iconos para confirmada / cancelada / reagendada por el paciente                                     |
+| Frontend    | `app/seller/layout.tsx`                                                                                                                  | Botón "Modo Demo" → `NEXT_PUBLIC_DEMO_URL` (staging/login) en otra ventana                          |
+| Frontend    | `app/admin/doctors/UsersPanel.tsx` (`activityBucket`), `app/admin/page.tsx`                                                              | Activos (7 d) / Fríos (7–30 d) / Inactivos (+30 d o nunca), misma fórmula en ambas pantallas        |
+| Shared util | `libs/shared-utils/src/age-from-birth-date.ts`                                                                                           | `ageFromBirthDate(birthDate, now?)` — edad en años, fecha de Caracas; null si inválida/futura/>130  |
+| Domain      | `patients/domain/entities/patient.entity.ts`                                                                                             | `get age()` derivado de `birthDate` (ya no es campo persistido)                                     |
+| Frontend    | `components/patient/PatientForm.tsx`, `app/doctor/patients/page.tsx`                                                                     | Campo Edad de solo lectura derivado; no se envía `age` al backend                                   |
+| Migraciones | `20261124000001`, `20261124000002`, `20261125000001`                                                                                     | FK de `reminders_queue` → `patients`; `whatsapp_inbound_events`; drop `patients.age`                |

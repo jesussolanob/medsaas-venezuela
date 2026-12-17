@@ -66,6 +66,7 @@ function makeMockRepo(): jest.Mocked<IPatientRepository> {
     softDelete: jest.fn(),
     logReveal: jest.fn(),
     appendAllergyNote: jest.fn().mockResolvedValue(false),
+    setWhatsAppOptOut: jest.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -150,7 +151,6 @@ describe('UpdatePatientUseCase', () => {
       email: 'new@example.com',
       source: 'booking',
       birthDate: '1990-05-15',
-      age: 35,
       sex: 'male',
       bloodType: 'O+',
       allergies: 'Penicilina',
@@ -173,7 +173,6 @@ describe('UpdatePatientUseCase', () => {
         email: 'new@example.com',
         source: 'booking',
         birthDate: '1990-05-15',
-        age: 35,
         sex: 'male',
         bloodType: 'O+',
         allergies: 'Penicilina',

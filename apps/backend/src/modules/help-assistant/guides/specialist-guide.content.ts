@@ -255,7 +255,7 @@ Es el editor completo de una consulta. Contiene:
 - **Encabezado:** codigo, paciente y fecha.
 - **Datos del paciente.**
 - **Ver ficha del paciente:** el boton **Ver ficha del paciente** abre una **ventana emergente (modal) de solo lectura** con la ficha del paciente, sin sacarte de la consulta. Es solo para consultar; para editar la ficha vas a Pacientes.
-- **Bloques dinamicos de la consulta:** son los campos clinicos (por ejemplo Motivo de consulta, Diagnostico, Tratamiento, Plan de tratamiento, Evaluacion actual, Observaciones, Reposo, etc.). Los bloques que aparecen los defines tu en Configuracion (ver seccion de bloques de consulta). Cada bloque es un area de texto editable. El bloque que antes se llamaba **'Indicaciones'** ahora se llama **'Evaluacion actual'**, y su contenido **se integra al informe** (ya no genera un documento aparte).
+- **Bloques dinamicos de la consulta:** son los campos clinicos (por ejemplo Motivo de consulta, Diagnostico, Tratamiento, Plan de tratamiento, Evaluacion actual, Observaciones, Reposo, etc.). Los bloques que aparecen los defines tu en **Bloques de consulta** (ver seccion 6.13). Cada bloque es un area de texto editable. El bloque que antes se llamaba **'Indicaciones'** ahora se llama **'Evaluacion actual'**, y su contenido **se integra al informe** (ya no genera un documento aparte).
 - **Botones de IA en cada bloque** (solo plan Delta Plus): **Mejorar con IA** (mejora la redaccion del bloque), **Resumen del informe** (genera un resumen) y **Resumir historial del paciente** / **Historial del paciente** (trae contexto de consultas anteriores). Tras usar la IA puedes **Copiar texto** o aplicar el resultado. Si no tienes plan Plus, estos botones no estan disponibles.
 - **Grabadora de voz / transcripcion** (solo plan Plus): boton **Grabar la consulta** (o 'Grabar consulta'). Mientras procesa veras 'Transcribiendo audio...' y 'Procesando con IA — no cierres esta pagina...'. La IA transcribe el audio y sugiere que bloques llenar. Puedes **Grabar otra vez**.
 - **Informacion del pago:** monto en USD y bolivares, metodo de pago y estado. Boton **Marcar pago como aprobado** (al aplicarlo se muestra como 'Pago aprobado'). El estado actual se indica como Pendiente o Aprobado.
@@ -288,7 +288,7 @@ Aparece debajo del nombre del paciente en el panel lateral derecho de la consult
 - **Generar Documento:** boton **Generar Documento** que abre un modal para producir un PDF branded (con tu logo/firma) de uno de **5 tipos**: **Receta**, **Paraclinicos**, **Historia clinica**, **Reposo** o **Informe**. El sistema **detecta automaticamente** cuales tienes disponibles segun el contenido de la consulta (por ejemplo, 'Historia clinica' se habilita si el paciente tiene historia; el 'Reposo' solo si tiene dias > 0). Es el mismo PDF que recibe el paciente al compartir.
 - **Compartir documentos:** boton **Compartir** (abre el modal 'Compartir documentos'; ver flujo en la seccion 7).
 - **Recetas (recipes):** con **Nueva receta** puedes agregar recetas. Por cada medicamento cargas: **medicamento**, **dosis**, **frecuencia**, **duracion**, **indicaciones** y la **Presentacion** del medicamento. La Presentacion es un selector con estas opciones: Tabletas, Capsulas, Gotas, Jarabe, Spray, Crema, Unguento, Ampolla/Inyeccion, Supositorio, Ovulo, Inhalador, Polvo, Solucion, Parche u 'Otro'.
-  - **PDF de 2 hojas del recipe:** al generar un recipe se produce un PDF de **dos hojas**. La **hoja 1 ('Recipe')** lista el medicamento y la dosis; la **hoja 2 ('Indicaciones')** lista el medicamento, la dosis, las indicaciones, la frecuencia, la duracion y la presentacion. Este formato de 2 hojas aplica al **generar, descargar y compartir por enlace** el recipe.
+  - **PDF del recipe:** el formato del PDF depende de la opcion configurada en Plantillas → Recipe. Si el especialista eligio el formato **Vertical** (por defecto) se generan dos hojas A4: la hoja 1 ('Recipe') lista el medicamento y la dosis; la hoja 2 ('Indicaciones') lista el medicamento, la dosis, las indicaciones, la frecuencia, la duracion y la presentacion. Si eligio el formato **Horizontal** se genera una hoja tamano carta apaisada dividida en dos mitades: izquierda = recipe, derecha = indicaciones. Este formato aplica al generar, descargar y compartir por enlace el recipe.
 - **Reposo:** solo puedes **generar o compartir el reposo si tiene dias configurados (mayor que 0)**. Si el reposo tiene 0 dias, no se genera ni se comparte.
 - **Acciones principales:** **Guardar consulta**, **Marcar como atendida** (completa la cita) y **No asistio**.
 
@@ -354,6 +354,10 @@ Gestiona tus sedes y horarios de atencion.
 
 Aqui configuras la identidad de tus documentos PDF (informe, receta, reposo, etc.): **logo** del consultorio, **firma**, **matricula/licencia**, tipografia y color. La firma la puedes **subir como imagen** (PNG con fondo transparente) o **dibujarla** en pantalla con el boton **Dibujar**. Una vez configurados, el **logo, la firma y la matricula aparecen automaticamente en todos los PDF** que genera la plataforma (informes, recetas, reposo, prescripciones). La generacion de PDF ya esta operativa. Consejo: en el Inicio veras una tarjeta que te invita a configurar tus plantillas mientras no hayas subido logo y firma.
 
+**Formato del recipe (solo en la pestana Recipe):** cuando tienes seleccionada la pestana **Recipe**, aparece la seccion **Formato del recipe** con dos opciones:
+- **Vertical · 2 hojas A4** (opcion por defecto): genera dos hojas A4 en vertical, igual que siempre. La hoja 1 es el recipe (medicamento + dosis) y la hoja 2 son las indicaciones (medicamento + dosis + frecuencia + duracion + presentacion + indicaciones).
+- **Horizontal · carta apaisada**: genera una sola hoja tamano carta en horizontal, dividida por una linea punteada vertical. La mitad izquierda es el recipe y la mitad derecha son las indicaciones. Cada mitad lleva el encabezado, los datos del paciente, la fecha, el codigo y la firma del especialista, de modo que la hoja se puede cortar y cada mitad es un documento independiente. Si hay mas de 7 medicamentos se generan hojas adicionales con el mismo formato. Guarda la plantilla para aplicar el cambio.
+
 ### 6.11 Recordatorios — /doctor/reminders
 
 Configuracion de recordatorios automaticos a pacientes. (Requiere plan Base o Plus.)
@@ -362,6 +366,20 @@ Configuracion de recordatorios automaticos a pacientes. (Requiere plan Base o Pl
 - Un monitor muestra los ultimos recordatorios y su estado (Enviado / Fallo).
 - El correo de recordatorio que envias al paciente muestra su **codigo de consulta** (el mismo DLT-… que ve en sus documentos).
 - **Los recordatorios automaticos ya estan activos:** el sistema envia por email de forma automatica el recordatorio de **24 horas antes** y el de **1 hora antes** de cada cita, sin que tengas que hacer nada. El recordatorio de 24 horas incluye un **enlace para que el paciente confirme la cita** por si mismo (confirmacion por token); al confirmar, la cita pasa a Confirmada. Ademas puedes enviar un recordatorio manual desde la cita. Si conectas Google Calendar, este envia su propio recordatorio 30 minutos antes.
+
+**Recordatorios por WhatsApp:**
+- Si activas el canal WhatsApp o 'Ambos', el sistema envia automaticamente mensajes de WhatsApp al telefono del paciente: uno **24 horas antes** y otro **3 horas antes** de la cita.
+- El mensaje de 24 horas (cuando la cita no esta pagada) incluye **tres botones**: 'Confirmar', 'Reagendar' y 'Cancelar'. El paciente puede tocar uno directamente desde WhatsApp sin entrar a ningun portal.
+- El mensaje de 24 horas (cuando la cita ya esta pagada) trae solo 'Confirmar' y 'Reagendar': una cita pagada no se puede cancelar desde WhatsApp.
+- El mensaje de 3 horas es un aviso del dia sin botones de accion.
+- **Boton Confirmar:** NO cambia el estado de la cita; deja registrado que el paciente confirmo su asistencia (marca verde en tu agenda) y le responde "¡Gracias…! Tu asistencia quedo confirmada para el (fecha) a las (hora)". Si ya habia confirmado, le responde que ya tenemos su confirmacion. Recibes un aviso en la campana.
+- **Boton Reagendar:** le responde al paciente con un enlace a tu pagina de reservas que mueve **la misma cita** (no crea otra): elige un nuevo dia y hora dentro de tus horarios disponibles y pulsa "Mover mi cita…". La fecha de la consulta se actualiza sola y recibes un aviso en la campana. Al reagendar se borra la confirmacion anterior (la marca verde desaparece hasta que vuelva a confirmar). El enlace deja de servir cuando la hora de la cita ya paso.
+- **Boton Cancelar:** cancela la cita, te avisa en la campana y le responde al paciente con el enlace de tu pagina de reservas por si quiere agendar una nueva. Si la cita ya esta pagada no se cancela: el paciente recibe el enlace para reagendarla.
+- Los botones siguen visibles en WhatsApp despues de usarlos (es como funciona WhatsApp); si el paciente toca otro despues, el sistema aplica la accion que corresponda.
+- **Opt-in del paciente:** en el paso de confirmacion del formulario de reserva aparece la casilla **'Quiero recibir recordatorios de mi cita por WhatsApp'**, marcada por defecto. Si el paciente la desmarca, el sistema NO le enviara recordatorios por WhatsApp. Esta preferencia queda guardada con la cita.
+- El limite diario es de 240 destinatarios unicos por dia (limite de la API de Meta TIER_250). Si la agenda tiene mas citas, el sistema omite las que superen el tope y las envía por email normalmente.
+- Estos recordatorios requieren que el canal WhatsApp este activado en /doctor/reminders. Si el canal es solo Email, no se envian mensajes de WhatsApp.
+- **Indicador 'Paciente confirmo por WhatsApp':** cuando el paciente toca el boton Confirmar del mensaje de WhatsApp, su cita queda marcada con una **marca verde de verificacion** (icono de cheque verde) visible en las tarjetas de tu agenda (vistas mes, semana y dia) y en la lista de citas pendientes. Al abrir el detalle de la cita tambien aparece la fecha y hora exactas en que el paciente confirmo. Este indicador es de solo lectura; no es necesario que hagas nada.
 
 ### 6.12 Configuracion / Perfil — /doctor/settings
 
@@ -377,7 +395,7 @@ Perfil, metodos de pago, notificaciones y mas. Incluye:
 
 ### 6.13 Bloques de consulta — /doctor/settings/consultation-blocks
 
-Aqui defines los bloques que apareceran al registrar una consulta. Puedes crear, editar, ordenar y eliminar bloques (por ejemplo Motivo de consulta, Diagnostico, Evaluacion actual, Plan de tratamiento). Cada bloque es un campo de texto que luego rellenas en el detalle de la consulta. Debes tener al menos un bloque y todos deben tener nombre.
+**Como se llega:** desde **Plantillas**, con el boton **'Ir a Bloques de consulta'** del aviso amarillo de arriba (no esta dentro de Configuracion). Aqui defines los bloques que apareceran al registrar una consulta. Puedes crear, editar, ordenar y eliminar bloques (por ejemplo Motivo de consulta, Diagnostico, Evaluacion actual, Plan de tratamiento). Cada bloque es un campo de texto que luego rellenas en el detalle de la consulta. Debes tener al menos un bloque y todos deben tener nombre.
 
 **Reordenar bloques (incluidos los fijos):** con las flechas **arriba/abajo (↑↓)** puedes reordenar **TODOS los bloques, incluidos los bloques fijos**. El orden que definas aqui es exactamente el orden en que apareceran las secciones dentro del **informe** de la consulta.
 

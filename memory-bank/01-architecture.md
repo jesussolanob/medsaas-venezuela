@@ -13,6 +13,8 @@ flowchart LR
   BE --> PG[(PostgreSQL)]
   BE --> R[(Redis)]
   BE --> GCS[(Storage)]
+  Z[Zernio WhatsApp] -->|webhook POST| WH[apps/webhooks — Node.js relay]
+  WH -->|IAM Bearer| BE
   subgraph Monorepo NX
     FE --- LIBS[libs/shared-types · shared-utils · shared-crypto]
     BE --- LIBS
@@ -22,6 +24,40 @@ flowchart LR
 En local (Etapa 1) no hay Cloudflare/Auth0/GCS: el browser pega a Next.js
 (localhost:3000), Next.js pega a NestJS (localhost:3001), NestJS a Postgres/Redis
 Docker. Auth con `DevAuthGuard` (headers `x-dev-user-id`, `x-dev-user-role`).
+
+## apps/webhooks — deltasalud-webhooks (2026-11-24)
+
+Servicio público y standalone (Node 22 + TypeScript, `node:http`, NO NestJS) que
+actúa como relay entre Zernio y el backend privado de Cloud Run.
+
+**Por qué existe:** el backend usa `--no-allow-unauthenticated` (IAM-protected).
+Zernio no puede obtener un token de GCP, así que no puede llamarlo directamente.
+El relay es público, verifica la firma HMAC del payload y luego lo reenvía al
+backend adjuntando un Bearer token de identidad de GCP (metadata server).
+
+**Rutas:**
+
+- `GET /health` → 200 `{status:"ok"}`
+- `POST /zernio` → verifica firma, reenvía al backend, responde a Zernio
+
+**Sin lógica de negocio:** el relay no parsea ni modifica el payload. Todo el
+procesamiento ocurre en `POST /api/webhooks/zernio` del backend NestJS.
+
+**Routing:** cada deployment apunta a UN solo backend.
+
+- `delta-webhooks` (main) → `delta-backend` (producción)
+- `delta-webhooks-staging` (staging) → `delta-backend-staging`
+
+**Logging:** solo cuando hay errores (nunca en éxito). PII nunca se loguea.
+
+**Cloud Run:**
+
+- Producción: `--allow-unauthenticated --min-instances=1 --max-instances=5`
+- Staging: `--allow-unauthenticated --min-instances=0 --max-instances=5`
+- Service accounts: `delta-webhooks@...` y `delta-webhooks-staging@...`
+  (ya tienen `roles/run.invoker` sobre sus respectivos backends)
+
+**ADR-011 (2026-11-24):** El proxy de webhook que vivía en `apps/frontend/app/api/webhooks/zernio/route.ts` fue eliminado. Los webhooks de Zernio ahora van directo a `delta-webhooks` → `delta-backend`. Esto permite que el backend sea completamente `--no-allow-unauthenticated` sin depender de que el frontend esté arriba.
 
 ## Capas DDD del backend (regla de dependencia unidireccional)
 
@@ -1600,3 +1636,25 @@ status='active'` con `QueryTypes.UPDATE` (devuelve `[undefined, affectedCount]`;
   usan Sequelize simulado y no la validan.
 - **ADR-101 (2026-11-18):** **`appointments.source` distingue el origen real de cada cita a partir de hoy; las filas históricas quedan en `'booking'` (no confiable para clasificar).**
   Valores trustados: `'booking_public'` (paciente desde la página pública), `'doctor_panel'` (cita creada por el doctor), `'pending_consultation'` (ya existía). El valor `'booking'` puede indicar cualquiera de los dos primeros (fue el único valor que usaban los dos flujos antes). Clasificación de origen en el módulo seller: `appointment.source = 'booking_public'` → booking; `appointment.source = 'doctor_panel'` → doctor; legacy sin valor trustado → fallback a `patients.source` (`'booking'` → booking, `'manual'` → doctor, otro/null → unclassified).
+- **ADR-102 (2026-11-24):** **Los webhooks externos entran por un servicio propio (`apps/webhooks`), nunca por el frontend.**
+  El backend es privado (IAM). `deltasalud-webhooks` solo verifica la firma y reenvía el cuerpo crudo con un ID token
+  de Google; no tiene lógica de negocio. Un despliegue por entorno (`delta-webhooks-staging` → backend de staging,
+  `delta-webhooks` → backend de prod), cada SA con `run.invoker` SOLO sobre su backend. Sin reparto por número de
+  teléfono ni excepciones. Logs solo de error + Sentry. Backend y webhooks de prod con min-instances=1 (sin cola).
+- **ADR-103 (2026-11-24):** **La respuesta a un botón de WhatsApp se correlaciona por el mensaje citado, no por un token.**
+  Zernio no permite payloads en botones quick-reply. La acción sale del texto del botón y la cita de
+  `metadata.quotedMessageId` = `reminders_queue.external_message_id`. Dedupe durable en `whatsapp_inbound_events`
+  (Zernio reintenta si no recibe 2xx en 5 s y una instancia fría no comparte memoria).
+- **ADR-104 (2026-11-24):** **Confirmar por WhatsApp no cambia `appointments.status`.** Guarda `patient_confirmed_at`
+  (marca verde en la agenda). Reagendar por el enlace público mueve la MISMA cita y borra esa confirmación. Una
+  cita con la consulta pagada no se cancela por WhatsApp (plantilla sin botón y guard en el backend).
+- **ADR-105 (2026-11-24):** **Un solo `package.json` (el de la raíz) y overrides en `pnpm-workspace.yaml`.** Con pnpm 11
+  los `overrides` viven en el workspace: toda imagen que haga `pnpm install --frozen-lockfile` debe copiar
+  `pnpm-workspace.yaml` o falla con `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`.
+- **ADR-106 (2026-11-24):** **La edad del paciente no se guarda: se deriva de `birth_date`.** `ageFromBirthDate`
+  (`@delta/shared-utils`, fecha de Caracas) en backend y frontend; el getter `Patient.age` la calcula y la API la
+  sigue devolviendo. Columna `patients.age` eliminada (`20261125000001`).
+- **ADR-107 (2026-11-19):** **Los adjuntos de documentos compartidos se descargan por separado.** Nunca se fusionan en el
+  PDF generado (decisión del dueño). Cada descarga queda en `access_audit_log`.
+- **ADR-108 (2026-11-20):** **La demo de los vendedores se hace con cuentas de especialista en staging.** No hay modo demo
+  en prod (evita excepciones en crons y correos). El botón "Modo Demo" del vendedor solo abre `staging…/login`.
