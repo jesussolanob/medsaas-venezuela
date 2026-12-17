@@ -150,7 +150,7 @@ function ConfirmActionModal({
 }) {
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain">
         <h3 className="text-base font-bold text-slate-900">{title}</h3>
         <p className="text-sm text-slate-600">{description}</p>
         {hint && <p className="text-xs text-slate-500 italic">{hint}</p>}
@@ -457,7 +457,7 @@ export default function AppointmentDetailModal({
         onClick={onClose}
       >
         <div
-          className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4"
+          className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
