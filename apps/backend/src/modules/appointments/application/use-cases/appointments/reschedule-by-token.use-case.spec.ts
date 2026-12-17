@@ -10,9 +10,9 @@ import type { GetAvailableSlotsUseCase } from '../../../../booking/application/u
 
 const FUTURE = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48h from now
 
-// Fixed future date for slot-validation tests: 2026-12-15 10:00 Caracas = T14:00Z (UTC-4).
-const SLOT_DATE = new Date('2026-12-15T14:00:00.000Z');
-const SLOT_DATE_STR = '2026-12-15';
+// Fixed far-future date (a Tuesday, like the original 2026-12-15, which expired) for slot-validation tests: 2099-12-15 10:00 Caracas = T14:00Z (UTC-4).
+const SLOT_DATE = new Date('2099-12-15T14:00:00.000Z');
+const SLOT_DATE_STR = '2099-12-15';
 const SLOT_HHMM = '10:00'; // Caracas wall-clock representation of SLOT_DATE
 
 function makeAppointment(
@@ -320,7 +320,7 @@ describe('RescheduleByTokenUseCase', () => {
   });
 
   describe('execute — slot validation', () => {
-    // All tests use SLOT_DATE (2026-12-15 10:00 Caracas = T14:00Z).
+    // All tests use SLOT_DATE (2099-12-15 10:00 Caracas = T14:00Z).
     // The token is always valid; only the slotsUseCase response varies.
 
     it('throws AppointmentSlotUnavailableError when date is outside schedule (no slots generated)', async () => {
@@ -370,8 +370,8 @@ describe('RescheduleByTokenUseCase', () => {
         satMs: appt.scheduledAt.getTime(),
       });
 
-      // 2026-12-15 10:15 Caracas = T14:15:00Z
-      const offGridDate = new Date('2026-12-15T14:15:00.000Z');
+      // 2099-12-15 10:15 Caracas = T14:15:00Z
+      const offGridDate = new Date('2099-12-15T14:15:00.000Z');
       await expect(sut.execute(token, offGridDate)).rejects.toBeInstanceOf(
         AppointmentSlotUnavailableError,
       );

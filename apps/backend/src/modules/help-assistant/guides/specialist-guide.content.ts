@@ -360,15 +360,16 @@ Aqui configuras la identidad de tus documentos PDF (informe, receta, reposo, etc
 
 ### 6.11 Recordatorios — /doctor/reminders
 
-Configuracion de recordatorios automaticos a pacientes. (Requiere plan Base o Plus.)
+Recordatorios a pacientes. (Requiere plan Base o Plus.)
 
-- Activar/desactivar recordatorios, elegir canal (Email, WhatsApp o ambos), elegir los tiempos de aviso (7 dias antes, 24 horas antes, 3 horas antes), definir horas de silencio (no enviar en ese rango) y una plantilla de mensaje.
-- Un monitor muestra los ultimos recordatorios y su estado (Enviado / Fallo).
+- **Envio manual:** seleccionas citas proximas y tocas **'Enviar recordatorio'** por WhatsApp (se abre tu WhatsApp con el mensaje listo para enviarlo desde tu numero) o por correo.
+- **Vista previa de los mensajes automaticos** de WhatsApp (no editables).
+- **Interruptor 'Recordatorios automaticos'** (arriba en la pantalla): encendido por defecto. Si lo apagas, tus pacientes dejan de recibir los recordatorios automaticos por WhatsApp y por correo; puedes seguir enviandolos a mano. No hay opciones para elegir canal, tiempos de aviso ni horas de silencio.
 - El correo de recordatorio que envias al paciente muestra su **codigo de consulta** (el mismo DLT-… que ve en sus documentos).
 - **Los recordatorios automaticos ya estan activos:** el sistema envia por email de forma automatica el recordatorio de **24 horas antes** y el de **1 hora antes** de cada cita, sin que tengas que hacer nada. El recordatorio de 24 horas incluye un **enlace para que el paciente confirme la cita** por si mismo (confirmacion por token); al confirmar, la cita pasa a Confirmada. Ademas puedes enviar un recordatorio manual desde la cita. Si conectas Google Calendar, este envia su propio recordatorio 30 minutos antes.
 
 **Recordatorios por WhatsApp:**
-- Si activas el canal WhatsApp o 'Ambos', el sistema envia automaticamente mensajes de WhatsApp al telefono del paciente: uno **24 horas antes** y otro **3 horas antes** de la cita.
+- El sistema envia automaticamente mensajes de WhatsApp al telefono del paciente: uno **24 horas antes** y otro **3 horas antes** de la cita. No necesitas activar nada; solo se detienen si apagas el interruptor 'Recordatorios automaticos'.
 - El mensaje de 24 horas (cuando la cita no esta pagada) incluye **tres botones**: 'Confirmar', 'Reagendar' y 'Cancelar'. El paciente puede tocar uno directamente desde WhatsApp sin entrar a ningun portal.
 - El mensaje de 24 horas (cuando la cita ya esta pagada) trae solo 'Confirmar' y 'Reagendar': una cita pagada no se puede cancelar desde WhatsApp.
 - El mensaje de 3 horas es un aviso del dia sin botones de accion.
@@ -376,9 +377,8 @@ Configuracion de recordatorios automaticos a pacientes. (Requiere plan Base o Pl
 - **Boton Reagendar:** le responde al paciente con un enlace a tu pagina de reservas que mueve **la misma cita** (no crea otra): elige un nuevo dia y hora dentro de tus horarios disponibles y pulsa "Mover mi cita…". La fecha de la consulta se actualiza sola y recibes un aviso en la campana. Al reagendar se borra la confirmacion anterior (la marca verde desaparece hasta que vuelva a confirmar). El enlace deja de servir cuando la hora de la cita ya paso.
 - **Boton Cancelar:** cancela la cita, te avisa en la campana y le responde al paciente con el enlace de tu pagina de reservas por si quiere agendar una nueva. Si la cita ya esta pagada no se cancela: el paciente recibe el enlace para reagendarla.
 - Los botones siguen visibles en WhatsApp despues de usarlos (es como funciona WhatsApp); si el paciente toca otro despues, el sistema aplica la accion que corresponda.
-- **Opt-in del paciente:** en el paso de confirmacion del formulario de reserva aparece la casilla **'Quiero recibir recordatorios de mi cita por WhatsApp'**, marcada por defecto. Si el paciente la desmarca, el sistema NO le enviara recordatorios por WhatsApp. Esta preferencia queda guardada con la cita.
+- **Para todos los pacientes:** el recordatorio por WhatsApp no es opcional para el paciente: lo recibe todo paciente con telefono cargado en la cita (no hay casilla para desactivarlo en la reserva).
 - El limite diario es de 240 destinatarios unicos por dia (limite de la API de Meta TIER_250). Si la agenda tiene mas citas, el sistema omite las que superen el tope y las envía por email normalmente.
-- Estos recordatorios requieren que el canal WhatsApp este activado en /doctor/reminders. Si el canal es solo Email, no se envian mensajes de WhatsApp.
 - **Indicador 'Paciente confirmo por WhatsApp':** cuando el paciente toca el boton Confirmar del mensaje de WhatsApp, su cita queda marcada con una **marca verde de verificacion** (icono de cheque verde) visible en las tarjetas de tu agenda (vistas mes, semana y dia) y en la lista de citas pendientes. Al abrir el detalle de la cita tambien aparece la fecha y hora exactas en que el paciente confirmo. Este indicador es de solo lectura; no es necesario que hagas nada.
 
 ### 6.12 Configuracion / Perfil — /doctor/settings

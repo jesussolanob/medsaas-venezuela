@@ -246,13 +246,8 @@ export class SequelizeRemindersQueueRepository implements IRemindersQueueReposit
     statuses: string[],
     cap: number,
   ): Promise<AppointmentDueRowWhatsApp[]> {
-    // Whitelist offsetType → settings column to prevent SQL injection via interpolation.
-    const SETTINGS_COLUMN: Record<string, string> = {
-      '24h': 'reminder_24h_enabled',
-      '3h': 'reminder_3h_enabled',
-    };
-    const settingsColumn = SETTINGS_COLUMN[offsetType];
-    if (!settingsColumn) {
+    const ALLOWED_OFFSET_TYPES = new Set(['24h', '3h']);
+    if (!ALLOWED_OFFSET_TYPES.has(offsetType)) {
       throw new Error(`Unknown offsetType for WhatsApp reminder dispatch: ${offsetType}`);
     }
 
@@ -290,10 +285,9 @@ export class SequelizeRemindersQueueRepository implements IRemindersQueueReposit
         AND a.scheduled_at <= :windowEnd
         -- Respect patient opt-out.
         AND COALESCE(pt.whatsapp_opt_out, false) = false
-        -- Respect per-doctor settings.
+        -- WhatsApp always goes out (owner decision 2026-12-17): the doctor's channel and
+        -- per-offset choices only govern email. Only turning reminders off stops it.
         AND COALESCE(rs.enabled, true) = true
-        AND COALESCE(rs.channel, 'both') IN ('whatsapp', 'both')
-        AND COALESCE(rs.${settingsColumn}, true) = true
         -- Idempotency: skip rows already queued as WhatsApp for this offsetType.
         AND NOT EXISTS (
           SELECT 1
